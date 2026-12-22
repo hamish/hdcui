@@ -5,3 +5,8 @@
 fn main() {
     gpui_cross_platform::platform::desktop::run();
 }
+
+// Referencing the library's `#[wasm_bindgen(start)]` function keeps it linked into the
+// browser binary; otherwise the linker drops it and the .wasm is empty.
+#[cfg(target_family = "wasm")]
+pub use gpui_cross_platform::platform::web::start;
