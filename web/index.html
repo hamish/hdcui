@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GPUI Cross Platform Demo</title>
+    <link data-trunk rel="rust" data-bin="gpui-cross-platform" data-wasm-opt="s" />
+    <style>
+      html, body { margin: 0; width: 100%; height: 100%; background: #f5f5f5; font: 14px system-ui, sans-serif; }
+      #status { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; pointer-events: none; }
+      body:has(> p:not(#status)) #status { display: none; }
+    </style>
+  </head>
+  <body>
+    <p id="status" role="status">Starting GPUI…</p>
+    <noscript>This demo needs JavaScript and WebAssembly.</noscript>
+    <script>
+      addEventListener("unhandledrejection", () => {
+        document.querySelector("#status").textContent = "Could not start the app. Check the console and that WebGPU or WebGL2 is available.";
+      });
+    </script>
+  </body>
+</html>
