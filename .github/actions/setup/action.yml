@@ -1,0 +1,48 @@
+name: Setup Rust and platform dependencies
+description: Installs the pinned Rust toolchain, native GPUI dependencies for the runner OS, and the Cargo cache.
+
+inputs:
+  target:
+    description: Rust target triple to install and to key the cache on
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install Linux dependencies
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        # Mirrors occasionally serve indexes mid-sync; retry apt-get update.
+        for attempt in 1 2 3; do
+          sudo apt-get update && break
+          [ "$attempt" -eq 3 ] && { echo "apt-get update failed" >&2; exit 1; }
+          sleep 30
+        done
+        sudo apt-get install -y --no-install-recommends \
+          build-essential pkg-config libfontconfig-dev libwayland-dev \
+          libx11-xcb-dev libxcb-randr0-dev libxcb-xfixes0-dev \
+          libxkbcommon-dev libxkbcommon-x11-dev libvulkan1 mesa-vulkan-drivers
+
+    - name: Ensure the Metal toolchain (macOS)
+      if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        if ! xcrun metal --version; then
+          xcodebuild -downloadComponent MetalToolchain
+          xcrun metal --version
+        fi
+
+    - name: Install the pinned Rust toolchain
+      shell: bash
+      run: |
+        # rust-toolchain.toml selects the version and components.
+        rustup show active-toolchain || rustup toolchain install
+        rustup target add "${{ inputs.target }}"
+        rustc --version
+
+    - name: Cache Cargo
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        # The cache key already includes OS, rustc version and Cargo.lock; add the target.
+        key: ${{ inputs.target }}
