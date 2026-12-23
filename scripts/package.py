@@ -115,7 +115,9 @@ def tar_add(t, arcname, data, mode, when):
 
 def finish(path):
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    Path(str(path) + ".sha256").write_text(f"{digest}  {path.name}\n")
+    # newline="\n": on Windows the default would write CRLF and break `sha256sum -c`.
+    with open(str(path) + ".sha256", "w", newline="\n") as f:
+        f.write(f"{digest}  {path.name}\n")
     print(f"{path}  {path.stat().st_size} bytes  sha256 {digest}")
 
 
