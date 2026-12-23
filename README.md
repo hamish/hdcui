@@ -33,7 +33,7 @@ Targets: Windows x64, macOS ARM64 and Intel, Linux x64 and ARM64, and the browse
 
 Not checked anywhere: Firefox and Safari, a real GPU in the browser (headless Chrome used a software WebGL2 renderer), and any desktop build on Windows or Linux.
 
-**macOS ARM64 in CI:** the job has never started. GitHub did not provide a runner (`macos-latest` and `macos-15`) and cancelled the job after 15 minutes, while Intel macOS runners were available. It is a runner availability problem, not a build failure. Until it is resolved, a release cannot be published, because the release workflow requires every platform.
+**macOS ARM64 in CI:** the job has never started. GitHub did not provide a runner (`macos-latest` and `macos-15`) and cancelled the job after 15 minutes, while Intel macOS runners were available. The cause is the repository owner's GitHub Actions budget, which is used up and limits the account until it resets (expected early January 2027). It is not a build failure. Until it is resolved, a release cannot be published, because the release workflow requires every platform. Once the budget resets, re-run the CI workflow and confirm that this job passes.
 
 ## Development setup
 
@@ -227,7 +227,7 @@ Every package contains a top-level folder, `BUILD_INFO.txt` (version, commit, ta
 
 ## Outstanding limitations and technical debt
 
-1. **macOS ARM64 has no CI runner** (see above). Options: resolve the runner availability, or cross-build `aarch64-apple-darwin` on the Intel runner (build and Clippy only; tests cannot run there).
+1. **macOS ARM64 has no CI runner** (account budget used up; see above). Options: wait for the budget to reset, or cross-build `aarch64-apple-darwin` on the Intel runner (build and Clippy only; tests cannot run there).
 2. **Desktop apps are not started in CI.** Compilation is not proof the app runs. A Linux smoke test under a virtual display with a software Vulkan driver is the likeliest first step; Windows and macOS runners may lack a usable GPU.
 3. **Release workflow is untested end to end.** The packaging, checksum and platform-check scripts were tested, and the build workflow it calls ran, but no release has been published, so the final `gh release create` step has not run.
 4. **Nightly schedule untested.** It cannot fire until the workflow is on `main`.
