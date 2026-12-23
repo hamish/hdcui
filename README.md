@@ -24,7 +24,7 @@ Targets: Windows x64, macOS ARM64 and Intel, Linux x64 and ARM64, and the browse
 
 | Platform | Compiles in CI | Packaged in CI | Started and used |
 |---|---|---|---|
-| macOS ARM64 | **Not yet** (see below) | **Not yet** | Yes, on a development Mac: the debug build was used (typing, button, settings view) and a packaged `.app` was launched |
+| macOS ARM64 | Cross-built on an Intel runner (no tests run) | Yes, once CI has run (see below) | Yes, on a development Mac: the debug build was used (typing, button, settings view) and a packaged `.app` was launched |
 | macOS Intel | Yes | Yes | No |
 | Windows x64 | Yes | Yes | No |
 | Linux x64 | Yes | Yes | No |
@@ -33,7 +33,7 @@ Targets: Windows x64, macOS ARM64 and Intel, Linux x64 and ARM64, and the browse
 
 Not checked anywhere: Firefox and Safari, a real GPU in the browser (headless Chrome used a software WebGL2 renderer), and any desktop build on Windows or Linux.
 
-**macOS ARM64 in CI:** the job has never started. GitHub did not provide a runner (`macos-latest` and `macos-15`) and cancelled the job after 15 minutes, while Intel macOS runners were available. The cause is the repository owner's GitHub Actions budget, which is used up and limits the account until it resets (expected early January 2027). It is not a build failure. Until it is resolved, a release cannot be published, because the release workflow requires every platform. Once the budget resets, re-run the CI workflow and confirm that this job passes.
+**macOS ARM64 in CI is cross-built.** The repository owner's GitHub Actions budget is used up (until about early January 2027), and GitHub did not provide an Apple Silicon runner: those jobs queued for 15 minutes and were cancelled. So the `aarch64-apple-darwin` target is built on the Intel runner (`macos-15-intel`). CI runs Clippy and a release build for it but **cannot run its tests or start the app**, because an Intel machine cannot execute an ARM binary. The ARM64 macOS package is therefore built but not exercised by CI; only the developer's own Mac has run it. Once an Apple Silicon runner is available, switch the two matrix entries back to `os: macos-15` (in `ci.yml` and `build-packages.yml`) and remove `test: false`.
 
 ## Development setup
 
@@ -145,14 +145,14 @@ All UI and logic is shared. Only `src/platform/` and `main.rs` differ between de
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ci.yml` | push to `main`, pull requests, manual | Format check; per desktop target: Clippy (`-D warnings`), tests, release build, binary uploaded as `ci-<target>` (7 days); web: Clippy, Trunk build, Chrome smoke test, site uploaded as `ci-web` |
+| `ci.yml` | push to `main`, pull requests, manual | Format check; per desktop target: Clippy (`-D warnings`), tests (not for cross-built macOS ARM64), release build, binary uploaded as `ci-<target>` (7 days); web: Clippy, Trunk build, Chrome smoke test, site uploaded as `ci-web` |
 | `nightly.yml` | 18:00 UTC daily (04:00 Brisbane, AEST), manual | Builds and packages every platform and the web site |
 | `release.yml` | tag `v*` | Validates, builds and packages every platform, publishes a GitHub Release |
 | `build-packages.yml` | called by the two above | Reusable: builds and packages all targets, uploads artifacts |
 
 All matrix jobs use `fail-fast: false`, so each platform reports its own result. Third-party actions are pinned to commit SHAs. Workflows run with read-only permissions, and only the release `publish` job can write (`contents: write`). Cargo is cached with `Swatinem/rust-cache`, keyed on OS, Rust version, `Cargo.lock` and target.
 
-Unit tests run on every desktop target. No CI job starts the desktop application yet (see [technical debt](#outstanding-limitations-and-technical-debt)).
+Unit tests run on every desktop target except macOS ARM64 (cross-built). No CI job starts the desktop application yet (see [technical debt](#outstanding-limitations-and-technical-debt)).
 
 ### Nightly builds
 
@@ -220,6 +220,7 @@ Every package contains a top-level folder, `BUILD_INFO.txt` (version, commit, ta
 - **Browser compatibility:** a browser with WebGPU or WebGL2 and WebAssembly is required. Only Chrome has been tested. Firefox and Safari should work if they provide WebGL2 but this is unverified. If graphics are unavailable, the page shows an error message instead of the app.
 - **Browser behaviour:** the app draws to a canvas, so browser features such as find-in-page, text selection of the UI and browser spell-check do not apply. Clipboard and IME behaviour in the text field come from GPUI's web backend and have not been tested beyond typing.
 - **Keyboard shortcuts** in the text field use Cmd on macOS and Ctrl elsewhere (select all, copy, cut, paste).
+- **macOS ARM64 is cross-compiled in CI** (see above). Cross-compiling between macOS architectures works with GPUI; it was also checked locally by building the Intel target on an Apple Silicon Mac.
 - **macOS builds** need the Metal toolchain installed (see above), including on CI runners where it is missing.
 - **Linux:** needs Wayland or X11 plus Vulkan at runtime. Builds use Ubuntu 22.04 to keep glibc requirements low, but the minimum supported distribution has not been tested.
 - **No signing or notarisation.** Windows and macOS builds are unsigned. Signing needs certificates and secrets (a Windows code-signing certificate; an Apple Developer ID certificate and notarisation credentials) that are not part of this repository, and they must never be committed. They would be added to the release workflow as repository secrets.
@@ -227,7 +228,7 @@ Every package contains a top-level folder, `BUILD_INFO.txt` (version, commit, ta
 
 ## Outstanding limitations and technical debt
 
-1. **macOS ARM64 has no CI runner** (account budget used up; see above). Options: wait for the budget to reset, or cross-build `aarch64-apple-darwin` on the Intel runner (build and Clippy only; tests cannot run there).
+1. **macOS ARM64 is cross-built and untested in CI** (account budget used up, no Apple Silicon runner). Switch back to a native runner when one is available, which also restores its tests.
 2. **Desktop apps are not started in CI.** Compilation is not proof the app runs. A Linux smoke test under a virtual display with a software Vulkan driver is the likeliest first step; Windows and macOS runners may lack a usable GPU.
 3. **Release workflow is untested end to end.** The packaging, checksum and platform-check scripts were tested, and the build workflow it calls ran, but no release has been published, so the final `gh release create` step has not run.
 4. **Nightly schedule untested.** It cannot fire until the workflow is on `main`.

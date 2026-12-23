@@ -34,7 +34,8 @@ jobs:
       matrix:
         include:
           - { name: Windows x64,   os: windows-latest,    target: x86_64-pc-windows-msvc,      exe: gpui-cross-platform.exe }
-          - { name: macOS ARM64,   os: macos-15,          target: aarch64-apple-darwin,        exe: gpui-cross-platform }
+          - # Cross-built on the Intel runner (no ARM macOS runner available); tests cannot run there.
+          - { name: macOS ARM64,   os: macos-15-intel,    target: aarch64-apple-darwin,        exe: gpui-cross-platform, test: false }
           - { name: macOS Intel,   os: macos-15-intel,    target: x86_64-apple-darwin,         exe: gpui-cross-platform }
           - { name: Linux x64,     os: ubuntu-22.04,      target: x86_64-unknown-linux-gnu,    exe: gpui-cross-platform }
           - { name: Linux ARM64,   os: ubuntu-22.04-arm,  target: aarch64-unknown-linux-gnu,   exe: gpui-cross-platform }
@@ -46,6 +47,7 @@ jobs:
       - name: Clippy
         run: cargo clippy --locked --all-targets --all-features --target ${{ matrix.target }} -- -D warnings
       - name: Test
+        if: matrix.test != false
         run: cargo test --locked --target ${{ matrix.target }}
       - name: Build (release)
         run: cargo build --locked --release --target ${{ matrix.target }}
