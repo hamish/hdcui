@@ -1,3 +1,8 @@
+// Release builds on Windows use the GUI subsystem so no console window opens behind the app.
+#![cfg_attr(
+    all(not(debug_assertions), target_os = "windows"),
+    windows_subsystem = "windows"
+)]
 // On the web the entry point is the `#[wasm_bindgen(start)]` function in `platform::web`.
 #![cfg_attr(target_family = "wasm", no_main)]
 
