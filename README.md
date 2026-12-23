@@ -25,13 +25,24 @@ Targets: Windows x64, macOS ARM64 and Intel, Linux x64 and ARM64, and the browse
 | Platform | Compiles in CI | Packaged in CI | Started and used |
 |---|---|---|---|
 | macOS ARM64 | Cross-built on an Intel runner (no tests run) | Yes, once CI has run (see below) | Yes, on a development Mac: the debug build was used (typing, button, settings view) and a packaged `.app` was launched |
-| macOS Intel | Yes | Yes | No |
-| Windows x64 | Yes | Yes | No |
-| Linux x64 | Yes | Yes | No |
-| Linux ARM64 | Yes | Yes | No |
+| macOS Intel | Yes (earlier CI runs) | Yes (earlier CI runs; not re-checked in the final validation) | No |
+| Windows x64 | Yes | Yes (package contents and checksum verified) | No |
+| Linux x64 | Yes | Yes (package contents and checksum verified) | No |
+| Linux ARM64 | Yes | Yes (package contents and checksum verified) | **Partly.** Started in an Ubuntu 22.04 container (see below): it opens a window and keeps running, but the window contents rendered black with a software GPU |
 | Web (WASM) | Yes | Yes | Yes, in headless Chrome (CI smoke test checks it starts; typing, button and view switching were checked by driving Chrome from a script) |
 
-Not checked anywhere: Firefox and Safari, a real GPU in the browser (headless Chrome used a software WebGL2 renderer), and any desktop build on Windows or Linux.
+Not checked anywhere: the app on a real Windows or Linux desktop with a real GPU, Firefox and Safari, a real GPU in the browser (headless Chrome used a software WebGL2 renderer), and any desktop build on Windows or Linux.
+
+### Final validation results (23 December 2026)
+
+Checked against the packages that CI built from commit `47512b0` (nightly run), downloaded and unpacked:
+
+- **Checksums:** every `.sha256` file verifies.
+- **Contents:** each package has the executable (correct file type and CPU: ELF x86-64, ELF aarch64, PE x86-64), `BUILD_INFO.txt`, `README.txt`, `LICENSE.txt` and `THIRD_PARTY_NOTICES.txt`. Linux executables keep their executable bit.
+- **Web package:** the unpacked site passes the headless-Chrome startup check (graphics initialised, no errors, placeholder removed).
+- **Linux ARM64 runtime test:** run on an Apple Silicon Mac in an `ubuntu:22.04` container with only the runtime libraries listed below, a virtual X display (Xvfb), a window manager and Mesa's software Vulkan driver (llvmpipe). All shared libraries resolved, the process kept running, and X reported a window titled "GPUI Cross Platform Demo" (720x480). **The window's contents were black**, even after mouse and keyboard input. A reference Vulkan program (`vkcube`) rendered correctly in the same setup, so this is not just a screenshot limitation. It is **unresolved**: it may be a software-renderer (llvmpipe) problem or a real rendering problem on Linux. The app has no log output (no logger is configured on desktop), so there was nothing to diagnose from. It needs a check on a real Linux desktop with a real GPU.
+- **macOS packages:** not re-validated from CI in this round. No macOS runner was available (both the cross-built ARM64 job and Intel job were cancelled while queued). The macOS ARM64 package built locally was unpacked and launched on a Mac, and an earlier cross-built ARM64 CI binary was started on a Mac.
+- **Windows:** the package is structurally correct, but the app has not been started on Windows. Validation found that the release `.exe` was a console program, which would open a terminal window behind the app. Release builds now use the Windows GUI subsystem (`src/main.rs`). This fix compiles only on Windows, so it has not yet been confirmed by a CI run.
 
 **macOS ARM64 in CI is cross-built.** The repository owner's GitHub Actions budget is used up (until about early January 2027), and GitHub did not provide an Apple Silicon runner: those jobs queued for 15 minutes and were cancelled. So the `aarch64-apple-darwin` target is built on the Intel runner (`macos-15-intel`). CI runs Clippy and a release build for it but **cannot run its tests or start the app**, because an Intel machine cannot execute an ARM binary. The ARM64 macOS package is therefore built but not exercised by CI; only the developer's own Mac has run it. Once an Apple Silicon runner is available, switch the two matrix entries back to `os: macos-15` (in `ci.yml` and `build-packages.yml`) and remove `test: false`.
 
@@ -229,7 +240,7 @@ Every package contains a top-level folder, `BUILD_INFO.txt` (version, commit, ta
 ## Outstanding limitations and technical debt
 
 1. **macOS ARM64 is cross-built and untested in CI** (account budget used up, no Apple Silicon runner). Switch back to a native runner when one is available, which also restores its tests.
-2. **Desktop apps are not started in CI.** Compilation is not proof the app runs. A Linux smoke test under a virtual display with a software Vulkan driver is the likeliest first step; Windows and macOS runners may lack a usable GPU.
+2. **Desktop apps are not started in CI,** and the one Linux runtime test shows a black window with a software GPU (see validation results). Add a desktop logger (for example `env_logger`) to make such problems diagnosable, then investigate on real hardware. A Linux smoke test under a virtual display could then be added to CI.
 3. **Release workflow is untested end to end.** The packaging, checksum and platform-check scripts were tested, and the build workflow it calls ran, but no release has been published, so the final `gh release create` step has not run.
 4. **Nightly schedule untested.** It cannot fire until the workflow is on `main`.
 5. **Browser testing is limited** to headless Chrome with software rendering.

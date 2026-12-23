@@ -1,8 +1,6 @@
 name: Nightly
 
 on:
-  push: # TEMPORARY: remove before merging
-    branches: [milestone-1]
   schedule:
     # 18:00 UTC = 04:00 in Brisbane (AEST, UTC+10)
     - cron: "0 18 * * *"
