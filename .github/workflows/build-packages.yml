@@ -1,0 +1,88 @@
+# Reusable: builds every desktop target and the web site, packages them, and uploads the
+# packages as workflow artifacts. Called by nightly.yml and release.yml.
+name: Build packages
+
+on:
+  workflow_call:
+    inputs:
+      label:
+        description: Package label used in file names, e.g. nightly-20261223-abc1234 or v0.1.0
+        type: string
+        required: true
+      retention-days:
+        description: How long to keep the uploaded artifacts
+        type: number
+        default: 14
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  desktop:
+    name: Package ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows x64,   os: windows-latest,   target: x86_64-pc-windows-msvc,    exe: gpui-cross-platform.exe, py: python }
+          - { name: macOS ARM64,   os: macos-15,         target: aarch64-apple-darwin,      exe: gpui-cross-platform,     py: python3 }
+          - { name: macOS Intel,   os: macos-15-intel,   target: x86_64-apple-darwin,       exe: gpui-cross-platform,     py: python3 }
+          - { name: Linux x64,     os: ubuntu-22.04,     target: x86_64-unknown-linux-gnu,  exe: gpui-cross-platform,     py: python3 }
+          - { name: Linux ARM64,   os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, exe: gpui-cross-platform,     py: python3 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          target: ${{ matrix.target }}
+      - name: Build (release)
+        run: cargo build --locked --release --target ${{ matrix.target }}
+      - name: Package
+        shell: bash
+        run: |
+          ${{ matrix.py }} -I scripts/package.py desktop \
+            --target "${{ matrix.target }}" \
+            --binary "target/${{ matrix.target }}/release/${{ matrix.exe }}" \
+            --label "${{ inputs.label }}" \
+            --out packages
+      - name: Upload package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-${{ matrix.target }}
+          path: packages/*
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention-days }}
+
+  web:
+    name: Package web
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          target: wasm32-unknown-unknown
+      - uses: ./.github/actions/install-trunk
+      - name: Build static site
+        run: trunk build --release --locked
+      - name: Smoke test in headless Chrome
+        run: node scripts/web-smoke.mjs dist
+      - name: Package
+        run: python3 -I scripts/package.py web --dist dist --label "${{ inputs.label }}" --out packages
+      - name: Upload site directory
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-site
+          path: dist
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention-days }}
+      - name: Upload web package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-web
+          path: packages/*
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention-days }}

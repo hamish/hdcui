@@ -1,0 +1,36 @@
+name: Nightly
+
+on:
+  push: # TEMPORARY: remove before merging
+    branches: [milestone-1]
+  schedule:
+    # 18:00 UTC = 04:00 in Brisbane (AEST, UTC+10)
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+    inputs:
+      retention_days:
+        description: Days to keep the artifacts (overrides the NIGHTLY_RETENTION_DAYS repository variable)
+        type: number
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  label:
+    name: Build label
+    runs-on: ubuntu-22.04
+    outputs:
+      label: ${{ steps.label.outputs.label }}
+    steps:
+      - id: label
+        run: echo "label=nightly-$(date -u +%Y%m%d)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build and package
+    needs: label
+    uses: ./.github/workflows/build-packages.yml
+    with:
+      label: ${{ needs.label.outputs.label }}
+      # Dispatch input, then the repository variable, then 14 days.
+      retention-days: ${{ fromJSON(inputs.retention_days || vars.NIGHTLY_RETENTION_DAYS || '14') }}
