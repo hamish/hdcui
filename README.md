@@ -40,7 +40,7 @@ Checked against the packages that CI built from commit `47512b0` (nightly run), 
 - **Checksums:** every `.sha256` file verifies.
 - **Contents:** each package has the executable (correct file type and CPU: ELF x86-64, ELF aarch64, PE x86-64), `BUILD_INFO.txt`, `README.txt`, `LICENSE.txt` and `THIRD_PARTY_NOTICES.txt`. Linux executables keep their executable bit.
 - **Web package:** the unpacked site passes the headless-Chrome startup check (graphics initialised, no errors, placeholder removed).
-- **Linux ARM64 runtime test:** run on an Apple Silicon Mac in an `ubuntu:22.04` container with only the runtime libraries listed below, a virtual X display (Xvfb), a window manager and Mesa's software Vulkan driver (llvmpipe). All shared libraries resolved, the process kept running, and X reported a window titled "GPUI Cross Platform Demo" (720x480). **The window's contents were black**, even after mouse and keyboard input. A reference Vulkan program (`vkcube`) rendered correctly in the same setup, so this is not just a screenshot limitation. It is **unresolved**: it may be a software-renderer (llvmpipe) problem or a real rendering problem on Linux. The app has no log output (no logger is configured on desktop), so there was nothing to diagnose from. It needs a check on a real Linux desktop with a real GPU.
+- **Linux ARM64 runtime test:** run on an Apple Silicon Mac in an `ubuntu:22.04` container with only the runtime libraries listed below, a virtual X display (Xvfb), a window manager and Mesa's software Vulkan driver (llvmpipe). All shared libraries resolved, the process kept running, and X reported a window titled "GPUI Cross Platform Demo" (720x480). **The window's contents were black**, even after mouse and keyboard input. A reference Vulkan program (`vkcube`) rendered correctly in the same setup, so this is not just a screenshot limitation. It is **unresolved**: it may be a software-renderer (llvmpipe) problem or a real rendering problem on Linux. That test ran before a desktop logger was added, so it produced no log output. It needs a check on a real Linux desktop with a real GPU.
 - **macOS packages:** not re-validated from CI in this round. No macOS runner was available (both the cross-built ARM64 job and Intel job were cancelled while queued). The macOS ARM64 package built locally was unpacked and launched on a Mac, and an earlier cross-built ARM64 CI binary was started on a Mac.
 - **Windows:** the package is structurally correct, but the app has not been started on Windows. Validation found that the release `.exe` was a console program, which would open a terminal window behind the app. Release builds now use the Windows GUI subsystem (`src/main.rs`). This fix compiles only on Windows, so it has not yet been confirmed by a CI run.
 
@@ -82,6 +82,8 @@ The commands are the same on every OS:
 cargo run                  # build and run a debug build
 cargo build --release      # optimised build in target/release/
 ```
+
+Desktop builds log warnings and errors to the terminal. Set `RUST_LOG=info` (or `debug`, or `gpui=debug`) for more detail when diagnosing a problem, for example `RUST_LOG=debug cargo run`. The browser build logs to the browser console.
 
 To build a specific target, add it first, for example `rustup target add aarch64-apple-darwin`, then `cargo build --release --target aarch64-apple-darwin`. Cross-compiling needs that platform's native libraries, so use a native machine or CI runner where you can.
 
@@ -240,7 +242,7 @@ Every package contains a top-level folder, `BUILD_INFO.txt` (version, commit, ta
 ## Outstanding limitations and technical debt
 
 1. **macOS ARM64 is cross-built and untested in CI** (account budget used up, no Apple Silicon runner). Switch back to a native runner when one is available, which also restores its tests.
-2. **Desktop apps are not started in CI,** and the one Linux runtime test shows a black window with a software GPU (see validation results). Add a desktop logger (for example `env_logger`) to make such problems diagnosable, then investigate on real hardware. A Linux smoke test under a virtual display could then be added to CI.
+2. **Desktop apps are not started in CI,** and the one Linux runtime test shows a black window with a software GPU (see validation results). Investigate on real hardware, using `RUST_LOG=debug`. A Linux smoke test under a virtual display could then be added to CI.
 3. **Release workflow is untested end to end.** The packaging, checksum and platform-check scripts were tested, and the build workflow it calls ran, but no release has been published, so the final `gh release create` step has not run.
 4. **Nightly schedule untested.** It cannot fire until the workflow is on `main`.
 5. **Browser testing is limited** to headless Chrome with software rendering.

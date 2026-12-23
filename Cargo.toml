@@ -19,6 +19,7 @@ log = "0.4"
 
 # Desktop: GPUI's default features pull in font-kit, Wayland and X11 support.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
+env_logger = { version = "0.11", default-features = false, features = ["auto-color", "humantime"] }
 gpui = { version = "0.3.0" }
 gpui_platform = { version = "0.3.0", default-features = false, features = ["font-kit", "wayland", "x11"] }
 
