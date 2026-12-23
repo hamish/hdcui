@@ -34,7 +34,7 @@ jobs:
       matrix:
         include:
           - { name: Windows x64,   os: windows-latest,    target: x86_64-pc-windows-msvc,      exe: gpui-cross-platform.exe }
-          - # Cross-built on the Intel runner (no ARM macOS runner available); tests cannot run there.
+          # macOS ARM64 is cross-built on the Intel runner (no ARM macOS runner available); tests cannot run there.
           - { name: macOS ARM64,   os: macos-15-intel,    target: aarch64-apple-darwin,        exe: gpui-cross-platform, test: false }
           - { name: macOS Intel,   os: macos-15-intel,    target: x86_64-apple-darwin,         exe: gpui-cross-platform }
           - { name: Linux x64,     os: ubuntu-22.04,      target: x86_64-unknown-linux-gnu,    exe: gpui-cross-platform }
