@@ -96,6 +96,19 @@ def info_plist():
 """
 
 
+def license_files():
+    """Our licence plus the notices for the bundled font and the adapted text input."""
+    third_party = (
+        "Third-party notices\n===================\n\n"
+        "IBM Plex Sans (bundled font) is licensed under the SIL Open Font License 1.1:\n\n"
+        + Path("assets/fonts/IBM-Plex-OFL.txt").read_text()
+        + "\n\nThe text input (src/text_input.rs) is adapted from the GPUI `input` example,\n"
+        "Apache-2.0, https://github.com/zed-industries/gpui\n"
+    )
+    return [("LICENSE.txt", Path("LICENSE").read_bytes(), 0o644),
+            ("THIRD_PARTY_NOTICES.txt", third_party.encode(), 0o644)]
+
+
 def zip_add(z, arcname, data, mode, when):
     info = zipfile.ZipInfo(arcname, date_time=when)
     info.compress_type = zipfile.ZIP_DEFLATED
@@ -130,7 +143,7 @@ def package_desktop(a):
     ts = epoch()
     when = tuple(datetime.datetime.fromtimestamp(max(ts, 315532800), datetime.timezone.utc).timetuple()[:6])
     files = [("BUILD_INFO.txt", build_info(a.label, a.target).encode(), 0o644),
-             ("README.txt", RUN_NOTES[kind].encode(), 0o644)]
+             ("README.txt", RUN_NOTES[kind].encode(), 0o644)] + license_files()
     if kind == "macos":
         app = f"{APP_TITLE}.app"
         files += [(f"{app}/Contents/Info.plist", info_plist().encode(), 0o644),
@@ -169,6 +182,8 @@ def package_web(a):
             zip_add(z, f"{base}/{f.relative_to(dist).as_posix()}", f.read_bytes(), 0o644, when)
         zip_add(z, f"{base}/BUILD_INFO.txt", build_info(a.label, "wasm32-unknown-unknown").encode(), 0o644, when)
         zip_add(z, f"{base}/README.txt", RUN_NOTES["web"].encode(), 0o644, when)
+        for name, data, mode in license_files():
+            zip_add(z, f"{base}/{name}", data, mode, when)
     finish(path)
 
 
