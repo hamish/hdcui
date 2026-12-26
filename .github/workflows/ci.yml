@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  fmt:
+    name: Format
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo fmt --all -- --check
+
+  desktop:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows x64,   os: windows-latest,    target: x86_64-pc-windows-msvc,      exe: gpui-cross-platform.exe }
+          # macOS ARM64 is cross-built on the Intel runner (no ARM macOS runner available); tests cannot run there.
+          - { name: macOS ARM64,   os: macos-15-intel,    target: aarch64-apple-darwin,        exe: gpui-cross-platform, test: false }
+          - { name: macOS Intel,   os: macos-15-intel,    target: x86_64-apple-darwin,         exe: gpui-cross-platform }
+          - { name: Linux x64,     os: ubuntu-22.04,      target: x86_64-unknown-linux-gnu,    exe: gpui-cross-platform }
+          - { name: Linux ARM64,   os: ubuntu-22.04-arm,  target: aarch64-unknown-linux-gnu,   exe: gpui-cross-platform }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          target: ${{ matrix.target }}
+      - name: Clippy
+        run: cargo clippy --locked --all-targets --all-features --target ${{ matrix.target }} -- -D warnings
+      - name: Test
+        if: matrix.test != false
+        run: cargo test --locked --target ${{ matrix.target }}
+      - name: Build (release)
+        run: cargo build --locked --release --target ${{ matrix.target }}
+      - name: Upload binary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-${{ matrix.target }}
+          path: target/${{ matrix.target }}/release/${{ matrix.exe }}
+          if-no-files-found: error
+          retention-days: 7
+
+  web:
+    name: Web (WASM)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          target: wasm32-unknown-unknown
+      - name: Clippy
+        run: cargo clippy --locked --all-features --target wasm32-unknown-unknown -- -D warnings
+      - uses: ./.github/actions/install-trunk
+      - name: Build static site
+        run: trunk build --release --locked
+      - name: Smoke test in headless Chrome
+        run: node scripts/web-smoke.mjs dist
+      - name: Upload site
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-web
+          path: dist
+          if-no-files-found: error
+          retention-days: 7

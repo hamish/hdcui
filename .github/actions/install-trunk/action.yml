@@ -1,0 +1,17 @@
+name: Install Trunk
+description: Installs a pinned Trunk release for Linux x64 and verifies its checksum.
+
+runs:
+  using: composite
+  steps:
+    - name: Download and verify Trunk
+      shell: bash
+      env:
+        TRUNK_VERSION: "0.21.14"
+        TRUNK_SHA256: f2b4680cd239693a646a2795e4633c625328d7b2a044fbe749fa3a2fe9e7036b
+      run: |
+        curl -fsSL -o trunk.tar.gz "https://github.com/trunk-rs/trunk/releases/download/v${TRUNK_VERSION}/trunk-x86_64-unknown-linux-gnu.tar.gz"
+        echo "${TRUNK_SHA256}  trunk.tar.gz" | sha256sum -c -
+        sudo tar -xzf trunk.tar.gz -C /usr/local/bin trunk
+        rm trunk.tar.gz
+        trunk --version

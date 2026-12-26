@@ -1,0 +1,5 @@
+[build]
+target = "web/index.html"
+dist = "dist"
+# Avoid a duplicate wasm download (matches GPUI's own demos).
+pattern_preload = ""

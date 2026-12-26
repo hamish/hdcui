@@ -1,0 +1,37 @@
+[package]
+name = "gpui-cross-platform"
+version = "0.1.0"
+edition = "2024"
+description = "GPUI Cross Platform Demo"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "gpui-cross-platform"
+path = "src/main.rs"
+
+[dependencies]
+unicode-segmentation = "1"
+log = "0.4"
+
+# Desktop: GPUI's default features pull in font-kit, Wayland and X11 support.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+env_logger = { version = "0.11", default-features = false, features = ["auto-color", "humantime"] }
+gpui = { version = "0.3.0" }
+gpui_platform = { version = "0.3.0", default-features = false, features = ["font-kit", "wayland", "x11"] }
+
+# Browser: single-threaded build on stable Rust (the default `multithreaded`
+# feature of gpui_platform needs nightly and cross-origin isolation).
+[target.'cfg(target_family = "wasm")'.dependencies]
+gpui = { version = "0.3.0", default-features = false }
+gpui_platform = { version = "0.3.0", default-features = false }
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = ["Document", "Element", "Window"] }
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = "debuginfo"
